@@ -1,0 +1,51 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # GitHub's ubuntu-latest image already includes Android SDK.
+      # Avoid setup-android@v3 here: its sdkmanager bootstrap can fail
+      # while trying to install the obsolete "tools" package.
+      - name: Verify Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          test -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || {
+            echo "Android SDK platforms directory was not found."
+            exit 1
+          }
+          ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.9
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arabic-Repurpose-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
